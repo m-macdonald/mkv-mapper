@@ -6,6 +6,7 @@ import (
 	"m-macdonald/mkv-mapper/internal/config"
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/makemkv"
+	"m-macdonald/mkv-mapper/internal/model"
 
 	"github.com/google/go-cmp/cmp"
 )
@@ -84,6 +85,113 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 	}
 }
 
+// Template field references are only resolved at render time, and ResolveFilename hides render
+// errors behind a fallback, so a default template referencing a renamed field would otherwise go unnoticed.
+func TestDefaultTemplatesRender(t *testing.T) {
+	defaults := config.DefaultConfig()
+	media := discdb.Media{Title: "Show", Year: 2010}
+
+	titleCtx := func(item *discdb.Item) TitleContext {
+		return TitleContext{
+			DiscDbMedia:  media,
+			DiscDbTitle:  discdb.Title{Item: item},
+			MakeMkvTitle: makemkv.Title{OutputFilename: "title_t00"},
+		}
+	}
+	item := func(itemType discdb.ItemType) *discdb.Item {
+		return &discdb.Item{Type: itemType, Season: "1", Episode: "2", Title: "Pilot"}
+	}
+
+	tests := []struct {
+		name     string
+		titleCtx TitleContext
+		want     string
+	}{
+		{
+			name:     "movie",
+			titleCtx: titleCtx(item(discdb.ItemTypeMovie)),
+			want:     "Show (2010)",
+		},
+		{
+			name:     "episode",
+			titleCtx: titleCtx(item(discdb.ItemTypeEpisode)),
+			want:     "Show - S01E02 - Pilot",
+		},
+		{
+			name:     "extra",
+			titleCtx: titleCtx(item(discdb.ItemTypeExtra)),
+			want:     "Show - Pilot",
+		},
+		{
+			name:     "unknown",
+			titleCtx: titleCtx(nil),
+			want:     "title_t00",
+		},
+	}
+
+	filenameGen, err := NewFilenameGenerator(defaults.Templates)
+	if err != nil {
+		t.Fatalf("constructing FilenameGenerator: %v", err)
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := filenameGen.Generate(test.titleCtx)
+			if err != nil {
+				t.Fatalf("rendering default template: %v", err)
+			}
+			if got != test.want {
+				t.Fatalf("want %q, got %q", test.want, got)
+			}
+		})
+	}
+}
+
+func TestDefaultOutputDirTemplatesRender(t *testing.T) {
+	defaults := config.DefaultConfig()
+
+	tests := []struct {
+		name     string
+		generate func() (string, error)
+		want     string
+	}{
+		{
+			name: "rip output dir",
+			generate: func() (string, error) {
+				gen, err := NewRipOutputDirGenerator(defaults.Disc.Rip.OutputDirTemplate)
+				if err != nil {
+					return "", err
+				}
+				return gen.Generate(DirectoryContext{Media: discdb.Media{Title: "Show", Year: 2010}})
+			},
+			want: "~/Videos/Show (2010)",
+		},
+		{
+			name: "backup output dir",
+			generate: func() (string, error) {
+				gen, err := NewBackupOutputDirGenerator(defaults.Disc.Backup.OutputDirTemplate)
+				if err != nil {
+					return "", err
+				}
+				return gen.Generate(BackupDirectoryContext{Label: "SHOW_DISC_1"})
+			},
+			want: "~/Videos/backup/SHOW_DISC_1",
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			got, err := test.generate()
+			if err != nil {
+				t.Fatalf("rendering default template: %v", err)
+			}
+			if got != test.want {
+				t.Fatalf("want %q, got %q", test.want, got)
+			}
+		})
+	}
+}
+
 func TestBuildTemplateVars(t *testing.T) {
 	titleCtx := titleContext()
 	want := TemplateVars{
@@ -99,17 +207,15 @@ func TestBuildTemplateVars(t *testing.T) {
 			Slug:        titleCtx.DiscDbDisc.Slug,
 		},
 		Title: TemplateTitle{
-			DisplaySize: titleCtx.DiscDbTitle.DisplaySize,
-			Duration:    titleCtx.DiscDbTitle.Duration,
-			SegmentMap:  titleCtx.DiscDbTitle.SegmentMap,
-			Size:        titleCtx.DiscDbTitle.Size,
-			SourceFile:  titleCtx.DiscDbTitle.SourceFile,
+			DisplaySize:    titleCtx.DiscDbTitle.DisplaySize,
+			Duration:       titleCtx.DiscDbTitle.Duration,
+			Size:           titleCtx.DiscDbTitle.Size,
+			SourceFilename: string(titleCtx.DiscDbTitle.SourceFilename),
 		},
 		MakeMkv: TemplateMakeMkvTitle{
 			TitleId:        titleCtx.MakeMkvTitle.TitleId,
 			OutputFilename: titleCtx.MakeMkvTitle.OutputFilename,
-			SourceFilename: titleCtx.MakeMkvTitle.SourceFilename,
-			Segments:       string(titleCtx.MakeMkvTitle.Signature),
+			SourceFilename: string(titleCtx.MakeMkvTitle.Identity.Primary),
 			OutputFileSize: titleCtx.MakeMkvTitle.OutputFileSize,
 		},
 		Season:    titleCtx.DiscDbTitle.Item.Season,
@@ -208,11 +314,10 @@ func titleContext() TitleContext {
 			Slug:        "DiscSlug",
 		},
 		DiscDbTitle: discdb.Title{
-			DisplaySize: "TitleDisplaySize",
-			Duration:    "TitleDuration",
-			SegmentMap:  "TitleSegmentMap",
-			Size:        1,
-			SourceFile:  "TitleSourceFile",
+			DisplaySize:    "TitleDisplaySize",
+			Duration:       "TitleDuration",
+			Size:           1,
+			SourceFilename: "TitleSourceFile",
 			Item: &discdb.Item{
 				Title:   "ItemTitle",
 				Season:  "ItemSeason",
@@ -223,8 +328,7 @@ func titleContext() TitleContext {
 		MakeMkvTitle: makemkv.Title{
 			TitleId:        2,
 			OutputFilename: "MakeMkvOutputFilename",
-			SourceFilename: "MakeMkvSourceFilename",
-			Signature:      "MakeMkvSegmentSignature",
+			Identity:       model.NewTitleIdentity("MakeMkvSourceFilename", nil),
 			OutputFileSize: 3,
 		},
 	}

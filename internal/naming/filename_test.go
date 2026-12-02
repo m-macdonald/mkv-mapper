@@ -7,7 +7,7 @@ import (
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
-	"m-macdonald/mkv-mapper/internal/mkvmappertest"
+	"m-macdonald/mkv-mapper/internal/model"
 
 	"github.com/google/go-cmp/cmp"
 	"github.com/google/go-cmp/cmp/cmpopts"
@@ -30,17 +30,20 @@ func TestResolveFilename(t *testing.T) {
 			Type:  "Episode",
 		},
 		DiscDbTitle: discdb.Title{
-			Duration:    "Duration",
-			DisplaySize: "DisplaySize",
-			SourceFile:  "sourceFile.mpls",
-			SegmentMap:  "05,7",
-			Item:        mkvmappertest.NewDiscItem(),
+			Duration:       "Duration",
+			DisplaySize:    "DisplaySize",
+			SourceFilename: "sourceFile.mpls",
+			Item: &discdb.Item{
+				Title:   "Test Title",
+				Season:  "1",
+				Episode: "1",
+				Type:    discdb.ItemTypeEpisode,
+			},
 		},
 		DiscDbDisc: discdb.Disc{},
 		MakeMkvTitle: makemkv.Title{
-			SourceFilename: "sourceFilename.mpls",
+			Identity:       model.NewTitleIdentity("sourceFilename.mpls", nil),
 			OutputFilename: "outputFilename.mkv",
-			Signature:      "",
 			OutputFileSize: 123456789,
 			TitleId:        1,
 		},
