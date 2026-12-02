@@ -177,7 +177,6 @@ type TemplateDisc struct {
 type TemplateTitle struct {
 	DisplaySize    string
 	Duration       string
-	SegmentMap     string
 	Size           uint64
 	SourceFilename string
 }
@@ -186,7 +185,6 @@ type TemplateMakeMkvTitle struct {
 	TitleId        lines.TitleId
 	OutputFilename string
 	SourceFilename string
-	Segments       string
 	OutputFileSize uint64
 }
 
