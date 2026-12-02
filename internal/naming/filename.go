@@ -156,10 +156,9 @@ type TemplateVars struct {
 	Title   TemplateTitle
 	MakeMkv TemplateMakeMkvTitle
 
-	Season       string
-	Episode      string
-	EpisodeTitle string
-	MovieTitle   string
+	Season    string
+	Episode   string
+	ItemTitle string
 }
 
 type TemplateMedia struct {
@@ -178,7 +177,6 @@ type TemplateDisc struct {
 type TemplateTitle struct {
 	DisplaySize    string
 	Duration       string
-	SegmentMap     string
 	Size           uint64
 	SourceFilename string
 }
@@ -187,7 +185,6 @@ type TemplateMakeMkvTitle struct {
 	TitleId        lines.TitleId
 	OutputFilename string
 	SourceFilename string
-	Segments       string
 	OutputFileSize uint64
 }
 
@@ -219,9 +216,8 @@ func buildTemplateVars(titleCtx TitleContext) TemplateVars {
 			OutputFileSize: titleCtx.MakeMkvTitle.OutputFileSize,
 		},
 
-		Season:       item.Season,
-		Episode:      item.Episode,
-		EpisodeTitle: item.Title,
-		MovieTitle:   item.Title,
+		Season:    item.Season,
+		Episode:   item.Episode,
+		ItemTitle: item.Title,
 	}
 }

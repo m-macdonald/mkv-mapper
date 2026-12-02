@@ -23,8 +23,32 @@ const (
 	LogLevel                    = "logLevel"
 	MakeMkvPath                 = "makemkvPath"
 	ProgramDirname              = "mkv-mapper"
+	TemplateEpisode             = "templates.episode"
+	TemplateExtra               = "templates.extra"
+	TemplateMovie               = "templates.movie"
 	TemplateOverride            = "templates.override"
+	TemplateUnknown             = "templates.unknown"
 )
+
+// Keys lists every config key, so each can be bound to an environment variable.
+// viper.Unmarshal only checks the environment for keys viper already knows about,
+// which excludes keys that have no flag and are absent from the config file.
+var Keys = []string{
+	CachePath,
+	DiscBackupOutputDirTemplate,
+	DiscRipBackup,
+	DiscRipBackupKeep,
+	DiscRipMode,
+	DiscRipOutputDirTemplate,
+	DiscRoot,
+	LogLevel,
+	MakeMkvPath,
+	TemplateEpisode,
+	TemplateExtra,
+	TemplateMovie,
+	TemplateOverride,
+	TemplateUnknown,
+}
 
 type Config struct {
 	CachePath   string         `mapstructure:"cachePath"`
@@ -66,10 +90,10 @@ func DefaultConfig() Config {
 		// Assume makemkvcon is on the path
 		MakeMkvPath: "makemkvcon",
 		Templates: TemplateConfig{
-			Movie:   "{{.Media.Title}} ({{.Disc.Year}})",
-			Episode: "{{.Media.Title}}/Season {{.Item.Season}}/{{.Disc.SeriesTitle}} - S{{pad 2 .Item.Season}}E{{.Item.Episode}} - {{.Item.Title}}",
-			Extra:   "Extras/{{.Item.Title}}",
-			Unknown: "{{.MakeMkv.OutputFileName}}",
+			Movie:   "{{.Media.Title}} ({{.Media.Year}})",
+			Episode: "{{.Media.Title}} - S{{pad 2 .Season}}E{{pad 2 .Episode}} - {{.ItemTitle}}",
+			Extra:   "{{.Media.Title}} - {{.ItemTitle}}",
+			Unknown: "{{.MakeMkv.OutputFilename}}",
 		},
 		Disc: DiscConfig{
 			Backup: BackupConfig{
@@ -77,7 +101,7 @@ func DefaultConfig() Config {
 			},
 			Rip: RipConfig{
 				Mode:              ModeFullAuto,
-				OutputDirTemplate: "~/Videos/{{.Disc.Label}}",
+				OutputDirTemplate: "~/Videos/{{.Media.Title}} ({{.Media.Year}})",
 			},
 		},
 	}
@@ -140,6 +164,10 @@ func mergeRip(base RipConfig, user RipConfig) RipConfig {
 
 	result.Backup = user.Backup
 	result.KeepBackup = user.KeepBackup
+
+	if user.Mode != "" {
+		result.Mode = user.Mode
+	}
 
 	if user.OutputDirTemplate != "" {
 		result.OutputDirTemplate = user.OutputDirTemplate
