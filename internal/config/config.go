@@ -280,12 +280,12 @@ func resolveExecutable(value string) (string, error) {
 func resolveHomePath(path string) (string, error) {
 	path = os.ExpandEnv(path)
 
-	if strings.HasPrefix(path, "~"+string(filepath.Separator)) {
+	if path == "~" || strings.HasPrefix(path, "~"+string(filepath.Separator)) {
 		home, err := os.UserHomeDir()
 		if err != nil {
 			return "", err
 		}
-		path = filepath.Join(home, path[2:])
+		path = filepath.Join(home, path[1:])
 	}
 
 	return path, nil

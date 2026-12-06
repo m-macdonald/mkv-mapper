@@ -223,7 +223,10 @@ func TestResolveHomePath(t *testing.T) {
 		{name: "empty", path: "", want: ""},
 		{name: "absolute path unchanged", path: "/srv/media", want: "/srv/media"},
 		{name: "expands tilde prefix", path: "~/Videos", want: filepath.Join(env.home, "Videos")},
-		{name: "bare tilde unchanged", path: "~", want: "~"},
+		{name: "expands bare tilde", path: "~", want: env.home},
+		{name: "expands tilde with trailing separator", path: "~/", want: env.home},
+		{name: "tilde not at start unchanged", path: "/srv/~/Videos", want: "/srv/~/Videos"},
+		{name: "tilde prefixed name unchanged", path: "~Videos", want: "~Videos"},
 		{name: "tilde user form unchanged", path: "~other/Videos", want: "~other/Videos"},
 		{name: "expands env var", path: "$MKVMAP_TEST_DIR/Videos", want: "/from/env/Videos"},
 		{name: "expands braced env var", path: "${MKVMAP_TEST_DIR}/Videos", want: "/from/env/Videos"},
@@ -259,6 +262,7 @@ func TestResolveAbsPath(t *testing.T) {
 		{name: "absolute path unchanged", path: "/srv/media", want: "/srv/media"},
 		{name: "relative path joined to working dir", path: "rips", want: filepath.Join(workDir, "rips")},
 		{name: "expands tilde", path: "~/Videos", want: filepath.Join(env.home, "Videos")},
+		{name: "expands bare tilde", path: "~", want: env.home},
 		{name: "cleans path", path: "/srv/./media/../rips/", want: "/srv/rips"},
 	}
 
