@@ -31,15 +31,6 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 			wantErr: false,
 		},
 		{
-			name:     "uses override when it exists",
-			titleCtx: TitleContext{},
-			templateCfg: config.TemplateConfig{
-				Override: "override",
-			},
-			want:    "override",
-			wantErr: false,
-		},
-		{
 			name: "uses mapped template when item exists",
 			templateCfg: config.TemplateConfig{
 				Episode: "episode",

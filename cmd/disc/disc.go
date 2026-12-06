@@ -26,4 +26,10 @@ func init() {
 		config.MakeMkvPath,
 		dfltMakemkvPath,
 		"The location of the makemkvcon binary. Defaults to assuming the binary is already available on the path.")
+	util.RegisterStringFlag(
+		Cmd.PersistentFlags(),
+		cachePath,
+		config.CachePath,
+		"",
+		"Path to the TheDiscDB lookup cache. Defaults to <user cache dir>/mkv-mapper/cache.sqlite")
 }

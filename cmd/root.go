@@ -55,11 +55,15 @@ func init() {
 	})
 
 	rootCmd.PersistentFlags().StringVar(&cfgFile, cfg, "", "Path to the config file")
-	rootCmd.PersistentFlags().String(logLevel, "info", "The level at which we should log any messages")
+	util.RegisterStringFlag(
+		rootCmd.PersistentFlags(),
+		logLevel,
+		config.LogLevel,
+		config.DefaultConfig().LogLevel,
+		"The level at which we should log any messages")
 }
 
 func initConfig(cmd *cobra.Command) error {
-	viper.BindPFlag(config.LogLevel, cmd.Flags().Lookup(logLevel))
 	if err := util.BindConfigFlags(cmd); err != nil {
 		return err
 	}

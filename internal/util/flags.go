@@ -8,7 +8,8 @@ import (
 	"github.com/spf13/viper"
 )
 
-const viperKeyAnnotation = "viper-key"
+// ViperKeyAnnotation is the pflag annotation holding the viper key a flag binds to.
+const ViperKeyAnnotation = "viper-key"
 
 func annotateConfigKey(flags *pflag.FlagSet, viperKey, flagName string) {
 	// Sets an annotation on the flag containing the Viper key to bind to.
@@ -16,7 +17,7 @@ func annotateConfigKey(flags *pflag.FlagSet, viperKey, flagName string) {
 	// We delay binding it until BindConfigFlags is called, after we've determined the command that is running.
 	// Binding here instead would be wrong. Viper holds only one flag per key, so the last command registered
 	// would take the key from every other command whose flag shares it.
-	if err := flags.SetAnnotation(flagName, viperKeyAnnotation, []string{viperKey}); err != nil {
+	if err := flags.SetAnnotation(flagName, ViperKeyAnnotation, []string{viperKey}); err != nil {
 		panic(fmt.Sprintf("annotating %q with %q: %v", flagName, viperKey, err))
 	}
 }
@@ -28,7 +29,7 @@ func annotateConfigKey(flags *pflag.FlagSet, viperKey, flagName string) {
 func BindConfigFlags(cmd *cobra.Command) error {
 	var err error
 	cmd.Flags().VisitAll(func(flag *pflag.Flag) {
-		keys := flag.Annotations[viperKeyAnnotation]
+		keys := flag.Annotations[ViperKeyAnnotation]
 		if err != nil || len(keys) == 0 {
 			return
 		}

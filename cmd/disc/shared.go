@@ -11,11 +11,15 @@ import (
 )
 
 const (
-	discRoot         = "disc-root"
-	makemkvPath      = "makemkv-path"
-	mode             = "mode"
-	outputDir        = "output-dir"
-	templateOverride = "template-override"
+	cachePath       = "cache-path"
+	discRoot        = "disc-root"
+	episodeTemplate = "episode-template"
+	extraTemplate   = "extra-template"
+	makemkvPath     = "makemkv-path"
+	mode            = "mode"
+	movieTemplate   = "movie-template"
+	outputDir       = "output-dir"
+	unknownTemplate = "unknown-template"
 )
 
 var dfltMode = config.DefaultConfig().Disc.Rip.Mode
@@ -24,7 +28,7 @@ func registerRipFlags(cmd *cobra.Command) {
 	registerBackupFlags(cmd)
 	registerRipOutputDirFlag(cmd)
 	registerModeFlag(cmd)
-	registerTemplateOverrideFlag(cmd)
+	registerTemplateFlags(cmd)
 }
 
 func registerBackupFlags(cmd *cobra.Command) {
@@ -56,13 +60,11 @@ func requireBackup(cmd *cobra.Command, args []string) error {
 	return nil
 }
 
-func registerTemplateOverrideFlag(cmd *cobra.Command) {
-	util.RegisterStringFlag(
-		cmd.Flags(),
-		templateOverride,
-		config.TemplateOverride,
-		"",
-		"Provide a file naming template. This template will be used in place of any config-defined templates")
+func registerTemplateFlags(cmd *cobra.Command) {
+	util.RegisterStringFlag(cmd.Flags(), movieTemplate, config.TemplateMovie, "", "File naming template for movies")
+	util.RegisterStringFlag(cmd.Flags(), episodeTemplate, config.TemplateEpisode, "", "File naming template for TV episodes")
+	util.RegisterStringFlag(cmd.Flags(), extraTemplate, config.TemplateExtra, "", "File naming template for extras, trailers, deleted scenes, etc.")
+	util.RegisterStringFlag(cmd.Flags(), unknownTemplate, config.TemplateUnknown, "", "File naming template for titles not identified by TheDiscDB")
 }
 
 func registerRipOutputDirFlag(cmd *cobra.Command) {

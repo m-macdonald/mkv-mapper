@@ -26,7 +26,6 @@ const (
 	TemplateEpisode             = "templates.episode"
 	TemplateExtra               = "templates.extra"
 	TemplateMovie               = "templates.movie"
-	TemplateOverride            = "templates.override"
 	TemplateUnknown             = "templates.unknown"
 )
 
@@ -46,7 +45,6 @@ var Keys = []string{
 	TemplateEpisode,
 	TemplateExtra,
 	TemplateMovie,
-	TemplateOverride,
 	TemplateUnknown,
 }
 
@@ -76,11 +74,10 @@ type BackupConfig struct {
 }
 
 type TemplateConfig struct {
-	Episode  string `mapstructure:"episode"`
-	Extra    string `mapstructure:"extra"`
-	Movie    string `mapstructure:"movie"`
-	Override string `mapstructure:"override"`
-	Unknown  string `mapstructure:"unknown"`
+	Episode string `mapstructure:"episode"`
+	Extra   string `mapstructure:"extra"`
+	Movie   string `mapstructure:"movie"`
+	Unknown string `mapstructure:"unknown"`
 }
 
 func DefaultConfig() Config {
@@ -203,10 +200,6 @@ func mergeTemplates(base TemplateConfig, user TemplateConfig) TemplateConfig {
 
 	if user.Unknown != "" {
 		result.Unknown = user.Unknown
-	}
-
-	if user.Override != "" {
-		result.Override = user.Override
 	}
 
 	return result
