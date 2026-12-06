@@ -13,34 +13,34 @@ func TestTemplateFromItemType(t *testing.T) {
 		want     templateType
 	}{
 		{
-			name: "ItemTypeMovie -> templateTypeMovie",
+			name:     "ItemTypeMovie -> templateTypeMovie",
 			itemType: discdb.ItemTypeMovie,
-			want: templateTypeMovie,
+			want:     templateTypeMovie,
 		},
 		{
-			name: "ItemTypeEpisode -> templateTypeEpisode",
+			name:     "ItemTypeEpisode -> templateTypeEpisode",
 			itemType: discdb.ItemTypeEpisode,
-			want: templateTypeEpisode,
+			want:     templateTypeEpisode,
 		},
 		{
-			name: "ItemTypeDeletedScene -> templateTypeExtra",
+			name:     "ItemTypeDeletedScene -> templateTypeExtra",
+			itemType: discdb.ItemTypeDeletedScene,
+			want:     templateTypeExtra,
+		},
+		{
+			name:     "ItemTypeExtra -> templateTypeExtra",
 			itemType: discdb.ItemTypeExtra,
-			want: templateTypeExtra,
+			want:     templateTypeExtra,
 		},
 		{
-			name: "ItemTypeExtra -> templateTypeExtra",
+			name:     "ItemTypeTrailer -> templateTypeExtra",
 			itemType: discdb.ItemTypeTrailer,
-			want: templateTypeExtra,
+			want:     templateTypeExtra,
 		},
 		{
-			name: "ItemTypeTrailer -> templateTypeExtra",
-			itemType: discdb.ItemTypeTrailer,
-			want: templateTypeExtra,
-		},
-		{
-			name: "default -> templateTypeUnknown",
+			name:     "default -> templateTypeUnknown",
 			itemType: discdb.ItemType("unknown"),
-			want: templateTypeUnknown,
+			want:     templateTypeUnknown,
 		},
 	}
 

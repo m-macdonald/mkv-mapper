@@ -19,11 +19,10 @@ func fullUserConfig() Config {
 		LogLevel:    "debug",
 		MakeMkvPath: "/user/makemkvcon",
 		Templates: TemplateConfig{
-			Episode:  "user-episode",
-			Extra:    "user-extra",
-			Movie:    "user-movie",
-			Override: "user-override",
-			Unknown:  "user-unknown",
+			Episode: "user-episode",
+			Extra:   "user-extra",
+			Movie:   "user-movie",
+			Unknown: "user-unknown",
 		},
 		Disc: DiscConfig{
 			Backup: BackupConfig{OutputDirTemplate: "/user/backup"},
@@ -486,7 +485,7 @@ func TestLoadFromConfigFile(t *testing.T) {
 			"rip": {"mode": "trimmed-auto", "backup": true, "keepBackup": true, "outputDirTemplate": "/rips"},
 			"backup": {"outputDirTemplate": "/backups"}
 		},
-		"templates": {"movie": "m", "episode": "e", "extra": "x", "unknown": "u", "override": "o"}
+		"templates": {"movie": "m", "episode": "e", "extra": "x", "unknown": "u"}
 	}`
 	if err := os.WriteFile(configFile, []byte(contents), 0o644); err != nil {
 		t.Fatal(err)
@@ -512,7 +511,7 @@ func TestLoadFromConfigFile(t *testing.T) {
 	want.Disc.Root = "/dev/sr1"
 	want.Disc.Rip = RipConfig{Mode: ModeTrimmedAuto, Backup: true, KeepBackup: true, OutputDirTemplate: "/rips"}
 	want.Disc.Backup.OutputDirTemplate = "/backups"
-	want.Templates = TemplateConfig{Movie: "m", Episode: "e", Extra: "x", Unknown: "u", Override: "o"}
+	want.Templates = TemplateConfig{Movie: "m", Episode: "e", Extra: "x", Unknown: "u"}
 
 	if diff := cmp.Diff(want, got); diff != "" {
 		t.Fatalf("loaded Config mismatch (-want +got):\n%s", diff)

@@ -5,11 +5,10 @@ import "m-macdonald/mkv-mapper/internal/discdb"
 type templateType string
 
 const (
-	templateTypeEpisode  templateType = "episode"
-	templateTypeExtra    templateType = "extra"
-	templateTypeMovie    templateType = "movie"
-	templateTypeOverride templateType = "override"
-	templateTypeUnknown  templateType = "fallback"
+	templateTypeEpisode templateType = "episode"
+	templateTypeExtra   templateType = "extra"
+	templateTypeMovie   templateType = "movie"
+	templateTypeUnknown templateType = "fallback"
 )
 
 func templateTypeFromItemType(t discdb.ItemType) templateType {

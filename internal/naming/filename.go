@@ -131,15 +131,7 @@ func NewFilenameGenerator(templateConfig config.TemplateConfig) (*FilenameGenera
 		string(templateTypeUnknown): templateConfig.Unknown,
 	}
 
-	hasOverride := templateConfig.Override != ""
-	if hasOverride {
-		templates[string(templateTypeOverride)] = templateConfig.Override
-	}
-
 	selectTemplate := func(titleCtx TitleContext) string {
-		if hasOverride {
-			return string(templateTypeOverride)
-		}
 		templateType := templateTypeUnknown
 		if item, ok := titleCtx.DiscDbTitle.ItemValue(); ok {
 			templateType = templateTypeFromItemType(item.Type)
