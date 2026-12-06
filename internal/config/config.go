@@ -133,10 +133,6 @@ func mergeConfig(base Config, user Config) Config {
 		result.MakeMkvPath = user.MakeMkvPath
 	}
 
-	// if user.OutputDirTemplate != "" {
-	// 	result.OutputDir = user.OutputDir
-	// }
-
 	result.Templates = mergeTemplates(base.Templates, user.Templates)
 	result.Disc = mergeDisc(base.Disc, user.Disc)
 
