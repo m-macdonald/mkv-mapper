@@ -3,6 +3,7 @@ package naming
 import (
 	"bytes"
 	"fmt"
+	"io"
 	"strings"
 	"text/template"
 )
@@ -22,9 +23,17 @@ func newGenerator[C any, V any](
 		Funcs(templateFuncs()).
 		Option("missingkey=error")
 
+	var zeroVars V
 	for name, tmplText := range templates {
-		if _, err := root.New(name).Parse(tmplText); err != nil {
+		tmpl, err := root.New(name).Parse(tmplText)
+		if err != nil {
 			return nil, fmt.Errorf("parsing %s to template: %w", name, err)
+		}
+		// By rendering each template against a zero-valued instance of V, we can
+		// catch any typo'd or invalid variables before ResolveFilename hides
+		// them with its fallback behavior.
+		if err := tmpl.Execute(io.Discard, zeroVars); err != nil {
+			return nil, fmt.Errorf("validating %s template: %w", name, err)
 		}
 	}
 
