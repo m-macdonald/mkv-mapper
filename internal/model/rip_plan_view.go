@@ -92,7 +92,11 @@ func BuildRipPlanView(plan ValidatedRipPlan) RipPlanView {
 		}
 
 		for _, w := range warningsByTitle[titleId] {
-			tv.Notes = append(tv.Notes, Note{Status: validation.StatusWarn, Message: w.Message})
+			msg := w.Message
+			if w.Cause != nil {
+				msg = fmt.Sprintf("%s: %v", msg, w.Cause)
+			}
+			tv.Notes = append(tv.Notes, Note{Status: validation.StatusWarn, Message: msg})
 		}
 		for _, r := range checkResultsByTitle[titleId] {
 			tv.Notes = append(tv.Notes, Note{Status: r.Status, Message: r.Message})

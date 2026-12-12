@@ -17,7 +17,6 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 		titleCtx    TitleContext
 		templateCfg config.TemplateConfig
 		want        string
-		wantErr     bool
 	}{
 		{
 			name: "uses unknown when title has no item",
@@ -27,8 +26,7 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 			templateCfg: config.TemplateConfig{
 				Unknown: "unknown",
 			},
-			want:    "unknown",
-			wantErr: false,
+			want: "unknown",
 		},
 		{
 			name: "uses mapped template when item exists",
@@ -43,18 +41,7 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 					},
 				},
 			},
-			want:    "episode",
-			wantErr: false,
-		},
-		{
-			name: "returns error when selected template fails",
-			templateCfg: config.TemplateConfig{
-				Unknown: "{{ .DoesNotExist }}",
-			},
-			titleCtx: TitleContext{
-				DiscDbTitle: discdb.Title{},
-			},
-			wantErr: true,
+			want: "episode",
 		},
 	}
 
@@ -65,12 +52,60 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 				t.Fatalf("constructing FilenameGenerator: %v", err)
 			}
 			got, err := filenameGen.Generate(test.titleCtx)
-			if (err != nil) != test.wantErr {
-				t.Fatalf("err = %v, want %v", err, test.wantErr)
+			if err != nil {
+				t.Fatalf("generating filename: %v", err)
 			}
 
 			if test.want != got {
 				t.Fatalf("want %q, got %q", test.want, got)
+			}
+		})
+	}
+}
+
+func TestNewGeneratorRejectsUnknownFields(t *testing.T) {
+	tests := []struct {
+		name      string
+		construct func() error
+	}{
+		{
+			name: "filename template referencing removed field",
+			construct: func() error {
+				_, err := NewFilenameGenerator(config.TemplateConfig{
+					Extra: "{{ .Media.Title }} - {{ .EpisodeTitle }}",
+				})
+				return err
+			},
+		},
+		{
+			name: "filename template referencing unknown nested field",
+			construct: func() error {
+				_, err := NewFilenameGenerator(config.TemplateConfig{
+					Movie: "{{ .Media.Name }}",
+				})
+				return err
+			},
+		},
+		{
+			name: "rip output dir template referencing unknown field",
+			construct: func() error {
+				_, err := NewRipOutputDirGenerator("{{ .DoesNotExist }}")
+				return err
+			},
+		},
+		{
+			name: "backup output dir template referencing unknown field",
+			construct: func() error {
+				_, err := NewBackupOutputDirGenerator("{{ .DoesNotExist }}")
+				return err
+			},
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			if err := test.construct(); err == nil {
+				t.Fatal("expected construction error, got nil")
 			}
 		})
 	}
