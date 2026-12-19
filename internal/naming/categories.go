@@ -19,7 +19,8 @@ func templateTypeFromItemType(t discdb.ItemType) templateType {
 		return templateTypeEpisode
 	case discdb.ItemTypeDeletedScene,
 		discdb.ItemTypeExtra,
-		discdb.ItemTypeTrailer:
+		discdb.ItemTypeTrailer,
+		discdb.ItemTypeOther:
 		return templateTypeExtra
 	default:
 		return templateTypeUnknown

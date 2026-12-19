@@ -5,7 +5,6 @@ import (
 	"path/filepath"
 	"strings"
 
-	"m-macdonald/mkv-mapper/internal/config"
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
@@ -29,6 +28,7 @@ type WarningCode string
 const (
 	WarningNamingFallback   WarningCode = "naming_fallback"
 	WarningFilenameSuffixed WarningCode = "filename_suffixed"
+	WarningUnknownItemType  WarningCode = "unknown_item_type"
 )
 
 func ResolveFilename(
@@ -37,6 +37,15 @@ func ResolveFilename(
 	used map[string]struct{},
 ) (FilenameResolution, error) {
 	var events []FilenameEvent
+
+	// Without this, a matched title with an unrecognized type is indistinguishable from an unmatched one,
+	// since both render with the unknown template.
+	if item, ok := titleContext.DiscDbTitle.ItemValue(); ok && templateTypeFromItemType(item.Type) == templateTypeUnknown {
+		events = append(events, FilenameEvent{
+			Code:    WarningUnknownItemType,
+			Message: fmt.Sprintf("unrecognized DiscDB item type %q; using unknown template", item.Type),
+		})
+	}
 
 	ext := filepath.Ext(titleContext.MakeMkvTitle.OutputFilename)
 	baseName, err := filenameGen.Generate(titleContext)
@@ -140,7 +149,7 @@ func NewFilenameGenerator(templates Templates) (*FilenameGenerator, error) {
 		return string(templateType)
 	}
 
-	return newGenerator(templates, buildTemplateVars, selectTemplate)
+	return newGenerator(byType, buildTemplateVars, selectTemplate)
 }
 
 type TemplateVars struct {
@@ -175,7 +184,8 @@ type TemplateTitle struct {
 }
 
 type TemplateMakeMkvTitle struct {
-	TitleId        lines.TitleId
+	TitleId lines.TitleId
+	// OutputFilename excludes the extension because ResolveFilename appends it to every rendered name.
 	OutputFilename string
 	SourceFilename string
 	OutputFileSize uint64
@@ -183,6 +193,7 @@ type TemplateMakeMkvTitle struct {
 
 func buildTemplateVars(titleCtx TitleContext) TemplateVars {
 	item, _ := titleCtx.DiscDbTitle.ItemValue()
+	outputFilename := titleCtx.MakeMkvTitle.OutputFilename
 
 	return TemplateVars{
 		Media: TemplateMedia{
@@ -204,7 +215,7 @@ func buildTemplateVars(titleCtx TitleContext) TemplateVars {
 		},
 		MakeMkv: TemplateMakeMkvTitle{
 			TitleId:        titleCtx.MakeMkvTitle.TitleId,
-			OutputFilename: titleCtx.MakeMkvTitle.OutputFilename,
+			OutputFilename: strings.TrimSuffix(outputFilename, filepath.Ext(outputFilename)),
 			SourceFilename: string(titleCtx.MakeMkvTitle.Identity.Primary),
 			OutputFileSize: titleCtx.MakeMkvTitle.OutputFileSize,
 		},

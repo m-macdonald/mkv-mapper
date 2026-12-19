@@ -85,6 +85,7 @@ const (
 	ItemTypeEpisode      ItemType = "Episode"
 	ItemTypeDeletedScene ItemType = "DeletedScene"
 	ItemTypeTrailer      ItemType = "Trailer"
+	ItemTypeOther        ItemType = "Other"
 )
 
 func mediaItemResponseToDiscRecord(mediaItemResponse *MediaItemResponse, discHash string) (DiscRecord, error) {

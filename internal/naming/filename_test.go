@@ -51,6 +51,7 @@ func TestResolveFilename(t *testing.T) {
 
 	tests := []struct {
 		name           string
+		mutate         func(*TitleContext)
 		used           map[string]struct{}
 		resolver       filenameGenerator
 		wantResolution FilenameResolution
@@ -86,11 +87,45 @@ func TestResolveFilename(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "warns on unrecognized item type",
+			mutate: func(ctx *TitleContext) {
+				item := *ctx.DiscDbTitle.Item
+				item.Type = discdb.ItemType("NotAType")
+				ctx.DiscDbTitle.Item = &item
+			},
+			used:     map[string]struct{}{},
+			resolver: fakeFilenameGenerator{name: "outputFilename"},
+			wantResolution: FilenameResolution{
+				FinalName: titleContext.MakeMkvTitle.OutputFilename,
+				Events: []FilenameEvent{
+					{
+						Code: WarningUnknownItemType,
+					},
+				},
+			},
+		},
+		{
+			name: "no item type warning when title is unmatched",
+			mutate: func(ctx *TitleContext) {
+				ctx.DiscDbTitle.Item = nil
+			},
+			used:     map[string]struct{}{},
+			resolver: fakeFilenameGenerator{name: "outputFilename"},
+			wantResolution: FilenameResolution{
+				FinalName: titleContext.MakeMkvTitle.OutputFilename,
+			},
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			resolution, err := ResolveFilename(test.resolver, titleContext, test.used)
+			ctx := titleContext
+			if test.mutate != nil {
+				test.mutate(&ctx)
+			}
+
+			resolution, err := ResolveFilename(test.resolver, ctx, test.used)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("err = %v, want %v", err, test.wantErr)
 			}
