@@ -13,8 +13,7 @@ import (
 )
 
 type BuildBackupPlanConfig struct {
-	OutputDirTemplate string
-	KeepBackup        bool
+	KeepBackup bool
 }
 
 func (e *Engine) CompleteBackupPlan(
@@ -30,7 +29,7 @@ func (e *Engine) CompleteBackupPlan(
 		})
 	}
 
-	outputDir, err := resolveBackupOutputDirectory(cfg.OutputDirTemplate, identity)
+	outputDir, err := resolveBackupOutputDirectory(e.naming.BackupDir, identity)
 	if err != nil {
 		return model.BackupPlan{}, err
 	}
@@ -43,11 +42,7 @@ func (e *Engine) CompleteBackupPlan(
 	}, nil
 }
 
-func resolveBackupOutputDirectory(template string, discIdentity model.DiscIdentity) (string, error) {
-	directoryGen, err := naming.NewBackupOutputDirGenerator(template)
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
+func resolveBackupOutputDirectory(directoryGen *naming.BackupOutputDirGenerator, discIdentity model.DiscIdentity) (string, error) {
 	outputDir, err := directoryGen.Generate(naming.BackupDirectoryContext{
 		Label: discIdentity.Label,
 	})

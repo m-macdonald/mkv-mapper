@@ -13,24 +13,24 @@ import (
 
 func TestFilenameGeneratorGenerate(t *testing.T) {
 	tests := []struct {
-		name        string
-		titleCtx    TitleContext
-		templateCfg config.TemplateConfig
-		want        string
+		name      string
+		titleCtx  TitleContext
+		templates Templates
+		want      string
 	}{
 		{
 			name: "uses unknown when title has no item",
 			titleCtx: TitleContext{
 				DiscDbTitle: discdb.Title{},
 			},
-			templateCfg: config.TemplateConfig{
+			templates: Templates{
 				Unknown: "unknown",
 			},
 			want: "unknown",
 		},
 		{
 			name: "uses mapped template when item exists",
-			templateCfg: config.TemplateConfig{
+			templates: Templates{
 				Episode: "episode",
 				Unknown: "unknown",
 			},
@@ -47,7 +47,7 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			filenameGen, err := NewFilenameGenerator(test.templateCfg)
+			filenameGen, err := NewFilenameGenerator(test.templates)
 			if err != nil {
 				t.Fatalf("constructing FilenameGenerator: %v", err)
 			}
@@ -71,7 +71,7 @@ func TestNewGeneratorRejectsUnknownFields(t *testing.T) {
 		{
 			name: "filename template referencing removed field",
 			construct: func() error {
-				_, err := NewFilenameGenerator(config.TemplateConfig{
+				_, err := NewFilenameGenerator(Templates{
 					Extra: "{{ .Media.Title }} - {{ .EpisodeTitle }}",
 				})
 				return err
@@ -80,7 +80,7 @@ func TestNewGeneratorRejectsUnknownFields(t *testing.T) {
 		{
 			name: "filename template referencing unknown nested field",
 			construct: func() error {
-				_, err := NewFilenameGenerator(config.TemplateConfig{
+				_, err := NewFilenameGenerator(Templates{
 					Movie: "{{ .Media.Name }}",
 				})
 				return err
@@ -111,17 +111,55 @@ func TestNewGeneratorRejectsUnknownFields(t *testing.T) {
 	}
 }
 
-// Template field references are only resolved at render time, and ResolveFilename hides render
-// errors behind a fallback, so a default template referencing a renamed field would otherwise go unnoticed.
+func TestNewGenerators(t *testing.T) {
+	tests := []struct {
+		name    string
+		mutate  func(*Templates)
+		wantErr bool
+	}{
+		{
+			name:   "defaults are valid",
+			mutate: func(*Templates) {},
+		},
+		{
+			name:    "invalid filename template",
+			mutate:  func(t *Templates) { t.Extra = "{{ .EpisodeTitle }}" },
+			wantErr: true,
+		},
+		{
+			name:    "invalid rip output dir template",
+			mutate:  func(t *Templates) { t.RipDir = "{{ .DoesNotExist }}" },
+			wantErr: true,
+		},
+		{
+			name:    "invalid backup output dir template",
+			mutate:  func(t *Templates) { t.BackupDir = "{{ .DoesNotExist }}" },
+			wantErr: true,
+		},
+	}
+
+	for _, test := range tests {
+		t.Run(test.name, func(t *testing.T) {
+			templates := defaultTemplates()
+			test.mutate(&templates)
+
+			_, err := NewGenerators(templates)
+			if (err != nil) != test.wantErr {
+				t.Fatalf("err = %v, wantErr %v", err, test.wantErr)
+			}
+		})
+	}
+}
+
+// Construction only proves the defaults reference real fields; this guards what they actually produce.
 func TestDefaultTemplatesRender(t *testing.T) {
-	defaults := config.DefaultConfig()
 	media := discdb.Media{Title: "Show", Year: 2010}
 
 	titleCtx := func(item *discdb.Item) TitleContext {
 		return TitleContext{
 			DiscDbMedia:  media,
 			DiscDbTitle:  discdb.Title{Item: item},
-			MakeMkvTitle: makemkv.Title{OutputFilename: "title_t00"},
+			MakeMkvTitle: makemkv.Title{OutputFilename: "title_t00.mkv"},
 		}
 	}
 	item := func(itemType discdb.ItemType) *discdb.Item {
@@ -149,13 +187,23 @@ func TestDefaultTemplatesRender(t *testing.T) {
 			want:     "Show - Pilot",
 		},
 		{
+			name:     "other",
+			titleCtx: titleCtx(item(discdb.ItemTypeOther)),
+			want:     "Show - Pilot",
+		},
+		{
+			name:     "unrecognized item type",
+			titleCtx: titleCtx(item(discdb.ItemType("NotAType"))),
+			want:     "title_t00",
+		},
+		{
 			name:     "unknown",
 			titleCtx: titleCtx(nil),
 			want:     "title_t00",
 		},
 	}
 
-	filenameGen, err := NewFilenameGenerator(defaults.Templates)
+	filenameGen, err := NewFilenameGenerator(defaultTemplates())
 	if err != nil {
 		t.Fatalf("constructing FilenameGenerator: %v", err)
 	}
@@ -323,6 +371,19 @@ func TestDflt(t *testing.T) {
 				t.Fatalf("want %q, got %q", test.want, got)
 			}
 		})
+	}
+}
+
+// Mirrors the config → naming mapping in app.BuildServices so tests exercise the shipped defaults.
+func defaultTemplates() Templates {
+	defaults := config.DefaultConfig()
+	return Templates{
+		Movie:     defaults.Templates.Movie,
+		Episode:   defaults.Templates.Episode,
+		Extra:     defaults.Templates.Extra,
+		Unknown:   defaults.Templates.Unknown,
+		RipDir:    defaults.Disc.Rip.OutputDirTemplate,
+		BackupDir: defaults.Disc.Backup.OutputDirTemplate,
 	}
 }
 

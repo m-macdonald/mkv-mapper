@@ -8,6 +8,40 @@ import (
 	"text/template"
 )
 
+// Templates holds the raw template text for every naming generator.
+type Templates struct {
+	Movie     string
+	Episode   string
+	Extra     string
+	Unknown   string
+	RipDir    string
+	BackupDir string
+}
+
+// Generators holds every naming generator.
+type Generators struct {
+	Filename  *FilenameGenerator
+	RipDir    *OutputDirGenerator
+	BackupDir *BackupOutputDirGenerator
+}
+
+// NewGenerators builds and validates every naming generator, returning the first template error.
+func NewGenerators(templates Templates) (Generators, error) {
+	filename, err := NewFilenameGenerator(templates)
+	if err != nil {
+		return Generators{}, err
+	}
+	ripDir, err := NewRipOutputDirGenerator(templates.RipDir)
+	if err != nil {
+		return Generators{}, err
+	}
+	backupDir, err := NewBackupOutputDirGenerator(templates.BackupDir)
+	if err != nil {
+		return Generators{}, err
+	}
+	return Generators{Filename: filename, RipDir: ripDir, BackupDir: backupDir}, nil
+}
+
 type generator[C any, V any] struct {
 	templates      *template.Template
 	buildVars      func(C) V

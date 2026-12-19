@@ -9,6 +9,7 @@ import (
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
 	"m-macdonald/mkv-mapper/internal/model"
+	"m-macdonald/mkv-mapper/internal/naming"
 
 	"go.uber.org/zap"
 )
@@ -18,6 +19,7 @@ type Engine struct {
 	discdb   *discdb.CachedClient
 	selector model.Selector
 	logger   *zap.SugaredLogger
+	naming   naming.Generators
 }
 
 type EngineEventSink func(event.Event)
@@ -27,12 +29,14 @@ func New(
 	discdb *discdb.CachedClient,
 	logger *zap.SugaredLogger,
 	selector model.Selector,
+	naming naming.Generators,
 ) *Engine {
 	return &Engine{
 		makemkv:  makemkv,
 		discdb:   discdb,
 		logger:   logger,
 		selector: selector,
+		naming:   naming,
 	}
 }
 

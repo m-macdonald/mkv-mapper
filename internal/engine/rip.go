@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"m-macdonald/mkv-mapper/internal/config"
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/files"
 	"m-macdonald/mkv-mapper/internal/makemkv"
@@ -17,10 +16,7 @@ import (
 )
 
 type BuildRipPlanConfig struct {
-	DiscRoot  string
-	Templates config.TemplateConfig
-	Rip       config.RipConfig
-	Backup    config.BackupConfig
+	DiscRoot string
 }
 
 type planContent struct {
@@ -56,12 +52,12 @@ func (e *Engine) CompleteRipPlan(
 	}
 
 	mappings := mapper.MapTitles(disc, discInfo.Titles)
-	planContent, err := resolveFilenames(cfg.Templates, mappings, disc)
+	planContent, err := resolveFilenames(e.naming.Filename, mappings, disc)
 	if err != nil {
 		return model.RipPlan{}, err
 	}
 
-	outputDir, err := resolveRipOutputDirectory(cfg.Rip.OutputDirTemplate, disc)
+	outputDir, err := resolveRipOutputDirectory(e.naming.RipDir, disc)
 	if err != nil {
 		return model.RipPlan{}, err
 	}
@@ -86,11 +82,7 @@ func (e *Engine) CompleteRipPlan(
 	return plan, nil
 }
 
-func resolveRipOutputDirectory(template string, discRecord discdb.DiscRecord) (string, error) {
-	directoryGen, err := naming.NewRipOutputDirGenerator(template)
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
+func resolveRipOutputDirectory(directoryGen *naming.OutputDirGenerator, discRecord discdb.DiscRecord) (string, error) {
 	outputDir, err := directoryGen.Generate(naming.DirectoryContext{
 		Media: discRecord.Media,
 		Disc:  discRecord.Disc,
@@ -105,15 +97,10 @@ func resolveRipOutputDirectory(template string, discRecord discdb.DiscRecord) (s
 }
 
 func resolveFilenames(
-	templateConfig config.TemplateConfig,
+	filenameGen *naming.FilenameGenerator,
 	mappings []mapper.TitleMapping,
 	discRecord discdb.DiscRecord,
 ) (planContent, error) {
-	filenameGen, err := naming.NewFilenameGenerator(templateConfig)
-	if err != nil {
-		return planContent{}, err
-	}
-
 	var content planContent
 	// Track used filenames so that we can resolve conflicts
 	usedNames := make(map[string]struct{}, len(mappings))

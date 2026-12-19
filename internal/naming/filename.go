@@ -123,12 +123,13 @@ type TitleContext struct {
 	MakeMkvTitle makemkv.Title
 }
 
-func NewFilenameGenerator(templateConfig config.TemplateConfig) (*FilenameGenerator, error) {
-	templates := map[string]string{
-		string(templateTypeMovie):   templateConfig.Movie,
-		string(templateTypeEpisode): templateConfig.Episode,
-		string(templateTypeExtra):   templateConfig.Extra,
-		string(templateTypeUnknown): templateConfig.Unknown,
+// NewFilenameGenerator uses only the per-item-type fields of templates; RipDir and BackupDir are ignored.
+func NewFilenameGenerator(templates Templates) (*FilenameGenerator, error) {
+	byType := map[string]string{
+		string(templateTypeMovie):   templates.Movie,
+		string(templateTypeEpisode): templates.Episode,
+		string(templateTypeExtra):   templates.Extra,
+		string(templateTypeUnknown): templates.Unknown,
 	}
 
 	selectTemplate := func(titleCtx TitleContext) string {
