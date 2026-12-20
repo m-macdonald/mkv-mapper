@@ -57,7 +57,10 @@ func (e *Engine) CompleteRipPlan(
 		return model.RipPlan{}, err
 	}
 
-	outputDir, err := resolveRipOutputDirectory(e.naming.RipDir, disc)
+	outputDir, err := resolveOutputDirectory(e.naming.RipDir, naming.RipDirContext{
+		Media: disc.Media,
+		Disc:  disc.Disc,
+	})
 	if err != nil {
 		return model.RipPlan{}, err
 	}
@@ -82,22 +85,8 @@ func (e *Engine) CompleteRipPlan(
 	return plan, nil
 }
 
-func resolveRipOutputDirectory(directoryGen *naming.OutputDirGenerator, discRecord discdb.DiscRecord) (string, error) {
-	outputDir, err := directoryGen.Generate(naming.DirectoryContext{
-		Media: discRecord.Media,
-		Disc:  discRecord.Disc,
-	})
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
-	if err := files.EnsureDir(outputDir); err != nil {
-		return "", err
-	}
-	return outputDir, nil
-}
-
 func resolveFilenames(
-	filenameGen *naming.FilenameGenerator,
+	filenameGen naming.Generator[naming.FilenameContext],
 	mappings []mapper.TitleMapping,
 	discRecord discdb.DiscRecord,
 ) (planContent, error) {
@@ -112,13 +101,13 @@ func resolveFilenames(
 				Message: "Title has no DiscDB metadata",
 			})
 		}
-		titleContext := naming.TitleContext{
+		filenameContext := naming.FilenameContext{
 			DiscDbMedia:  discRecord.Media,
 			DiscDbTitle:  mapping.DiscDbTitle,
 			DiscDbDisc:   discRecord.Disc,
 			MakeMkvTitle: mapping.MakeMkvTitle,
 		}
-		filenameResolution, err := naming.ResolveFilename(filenameGen, titleContext, usedNames)
+		filenameResolution, err := naming.ResolveFilename(filenameGen, filenameContext, usedNames)
 		if err != nil {
 			return planContent{}, fmt.Errorf(
 				"failed to resolve filename for makemkv title %d (%s): %w",

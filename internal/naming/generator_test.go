@@ -14,13 +14,13 @@ import (
 func TestFilenameGeneratorGenerate(t *testing.T) {
 	tests := []struct {
 		name      string
-		titleCtx  TitleContext
+		titleCtx  FilenameContext
 		templates Templates
 		want      string
 	}{
 		{
 			name: "uses unknown when title has no item",
-			titleCtx: TitleContext{
+			titleCtx: FilenameContext{
 				DiscDbTitle: discdb.Title{},
 			},
 			templates: Templates{
@@ -34,7 +34,7 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 				Episode: "episode",
 				Unknown: "unknown",
 			},
-			titleCtx: TitleContext{
+			titleCtx: FilenameContext{
 				DiscDbTitle: discdb.Title{
 					Item: &discdb.Item{
 						Type: "Episode",
@@ -51,7 +51,7 @@ func TestFilenameGeneratorGenerate(t *testing.T) {
 			if err != nil {
 				t.Fatalf("constructing FilenameGenerator: %v", err)
 			}
-			got, err := filenameGen.Generate(test.titleCtx)
+			got, err := filenameGen(test.titleCtx)
 			if err != nil {
 				t.Fatalf("generating filename: %v", err)
 			}
@@ -155,8 +155,8 @@ func TestNewGenerators(t *testing.T) {
 func TestDefaultTemplatesRender(t *testing.T) {
 	media := discdb.Media{Title: "Show", Year: 2010}
 
-	titleCtx := func(item *discdb.Item) TitleContext {
-		return TitleContext{
+	titleCtx := func(item *discdb.Item) FilenameContext {
+		return FilenameContext{
 			DiscDbMedia:  media,
 			DiscDbTitle:  discdb.Title{Item: item},
 			MakeMkvTitle: makemkv.Title{OutputFilename: "title_t00.mkv"},
@@ -168,7 +168,7 @@ func TestDefaultTemplatesRender(t *testing.T) {
 
 	tests := []struct {
 		name     string
-		titleCtx TitleContext
+		titleCtx FilenameContext
 		want     string
 	}{
 		{
@@ -210,7 +210,7 @@ func TestDefaultTemplatesRender(t *testing.T) {
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			got, err := filenameGen.Generate(test.titleCtx)
+			got, err := filenameGen(test.titleCtx)
 			if err != nil {
 				t.Fatalf("rendering default template: %v", err)
 			}
@@ -236,7 +236,7 @@ func TestDefaultOutputDirTemplatesRender(t *testing.T) {
 				if err != nil {
 					return "", err
 				}
-				return gen.Generate(DirectoryContext{Media: discdb.Media{Title: "Show", Year: 2010}})
+				return gen(RipDirContext{Media: discdb.Media{Title: "Show", Year: 2010}})
 			},
 			want: "~/Videos/Show (2010)",
 		},
@@ -247,7 +247,7 @@ func TestDefaultOutputDirTemplatesRender(t *testing.T) {
 				if err != nil {
 					return "", err
 				}
-				return gen.Generate(BackupDirectoryContext{Label: "SHOW_DISC_1"})
+				return gen(BackupDirContext{Label: "SHOW_DISC_1"})
 			},
 			want: "~/Videos/backup/SHOW_DISC_1",
 		},
@@ -387,8 +387,8 @@ func defaultTemplates() Templates {
 	}
 }
 
-func titleContext() TitleContext {
-	return TitleContext{
+func titleContext() FilenameContext {
+	return FilenameContext{
 		DiscDbMedia: discdb.Media{
 			Title: "MediaTitle",
 			Year:  0,

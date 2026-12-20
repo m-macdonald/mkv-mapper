@@ -6,6 +6,7 @@ import (
 
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/event"
+	"m-macdonald/mkv-mapper/internal/files"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
 	"m-macdonald/mkv-mapper/internal/model"
@@ -82,4 +83,15 @@ func parsedLineToEvent(line lines.ParsedLine) (event.Event, bool) {
 	}
 
 	return nil, false
+}
+
+func resolveOutputDirectory[C any](directoryGen naming.Generator[C], ctx C) (string, error) {
+	outputDir, err := directoryGen(ctx)
+	if err != nil {
+		return "", fmt.Errorf("resolving output directory: %w", err)
+	}
+	if err := files.EnsureDir(outputDir); err != nil {
+		return "", err
+	}
+	return outputDir, nil
 }

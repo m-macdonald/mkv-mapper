@@ -32,25 +32,25 @@ const (
 )
 
 func ResolveFilename(
-	filenameGen filenameGenerator,
-	titleContext TitleContext,
+	filenameGen Generator[FilenameContext],
+	filenameContext FilenameContext,
 	used map[string]struct{},
 ) (FilenameResolution, error) {
 	var events []FilenameEvent
 
 	// Without this, a matched title with an unrecognized type is indistinguishable from an unmatched one,
 	// since both render with the unknown template.
-	if item, ok := titleContext.DiscDbTitle.ItemValue(); ok && templateTypeFromItemType(item.Type) == templateTypeUnknown {
+	if item, ok := filenameContext.DiscDbTitle.ItemValue(); ok && templateTypeFromItemType(item.Type) == templateTypeUnknown {
 		events = append(events, FilenameEvent{
 			Code:    WarningUnknownItemType,
 			Message: fmt.Sprintf("unrecognized DiscDB item type %q; using unknown template", item.Type),
 		})
 	}
 
-	ext := filepath.Ext(titleContext.MakeMkvTitle.OutputFilename)
-	baseName, err := filenameGen.Generate(titleContext)
+	ext := filepath.Ext(filenameContext.MakeMkvTitle.OutputFilename)
+	baseName, err := filenameGen(filenameContext)
 	if err != nil {
-		baseName = strings.TrimSuffix(titleContext.MakeMkvTitle.OutputFilename, ext)
+		baseName = strings.TrimSuffix(filenameContext.MakeMkvTitle.OutputFilename, ext)
 		events = append(events, FilenameEvent{
 			Code:    WarningNamingFallback,
 			Message: "failed to resolve configured filename; using MakeMKV filename",
@@ -63,7 +63,7 @@ func ResolveFilename(
 	finalName, collisionResolved, err := ensureUniqueFilename(
 		sanitizedName,
 		ext,
-		titleContext.MakeMkvTitle.TitleId,
+		filenameContext.MakeMkvTitle.TitleId,
 		used)
 	if err != nil {
 		return FilenameResolution{}, err
@@ -119,13 +119,7 @@ func ensureUniqueFilename(
 		maxUniqueFilenameAttempts)
 }
 
-type filenameGenerator interface {
-	Generate(titleCtx TitleContext) (string, error)
-}
-
-type FilenameGenerator = generator[TitleContext, TemplateVars]
-
-type TitleContext struct {
+type FilenameContext struct {
 	DiscDbMedia  discdb.Media
 	DiscDbTitle  discdb.Title
 	DiscDbDisc   discdb.Disc
@@ -133,23 +127,30 @@ type TitleContext struct {
 }
 
 // NewFilenameGenerator uses only the per-item-type fields of templates; RipDir and BackupDir are ignored.
-func NewFilenameGenerator(templates Templates) (*FilenameGenerator, error) {
-	byType := map[string]string{
-		string(templateTypeMovie):   templates.Movie,
-		string(templateTypeEpisode): templates.Episode,
-		string(templateTypeExtra):   templates.Extra,
-		string(templateTypeUnknown): templates.Unknown,
+func NewFilenameGenerator(templates Templates) (Generator[FilenameContext], error) {
+	tmplByType := map[templateType]string{
+		templateTypeMovie:   templates.Movie,
+		templateTypeEpisode: templates.Episode,
+		templateTypeExtra:   templates.Extra,
+		templateTypeUnknown: templates.Unknown,
 	}
 
-	selectTemplate := func(titleCtx TitleContext) string {
-		templateType := templateTypeUnknown
-		if item, ok := titleCtx.DiscDbTitle.ItemValue(); ok {
-			templateType = templateTypeFromItemType(item.Type)
+	genByType := make(map[templateType]Generator[FilenameContext], len(tmplByType))
+	for typ, tmpl := range tmplByType {
+		gen, err := newGenerator(string(typ), tmpl, buildTemplateVars)
+		if err != nil {
+			return nil, err
 		}
-		return string(templateType)
+		genByType[typ] = gen
 	}
 
-	return newGenerator(byType, buildTemplateVars, selectTemplate)
+	return func(titleCtx FilenameContext) (string, error) {
+		typ := templateTypeUnknown
+		if item, ok := titleCtx.DiscDbTitle.ItemValue(); ok {
+			typ = templateTypeFromItemType(item.Type)
+		}
+		return genByType[typ](titleCtx)
+	}, nil
 }
 
 type TemplateVars struct {
@@ -191,7 +192,7 @@ type TemplateMakeMkvTitle struct {
 	OutputFileSize uint64
 }
 
-func buildTemplateVars(titleCtx TitleContext) TemplateVars {
+func buildTemplateVars(titleCtx FilenameContext) TemplateVars {
 	item, _ := titleCtx.DiscDbTitle.ItemValue()
 	outputFilename := titleCtx.MakeMkvTitle.OutputFilename
 

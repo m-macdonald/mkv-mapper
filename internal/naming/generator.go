@@ -18,11 +18,14 @@ type Templates struct {
 	BackupDir string
 }
 
+// Generator renders a string from context type C.
+type Generator[C any] func(ctx C) (string, error)
+
 // Generators holds every naming generator.
 type Generators struct {
-	Filename  *FilenameGenerator
-	RipDir    *OutputDirGenerator
-	BackupDir *BackupOutputDirGenerator
+	Filename  Generator[FilenameContext]
+	RipDir    Generator[RipDirContext]
+	BackupDir Generator[BackupDirContext]
 }
 
 // NewGenerators builds and validates every naming generator, returning the first template error.
@@ -42,57 +45,33 @@ func NewGenerators(templates Templates) (Generators, error) {
 	return Generators{Filename: filename, RipDir: ripDir, BackupDir: backupDir}, nil
 }
 
-type generator[C any, V any] struct {
-	templates      *template.Template
-	buildVars      func(C) V
-	selectTemplate func(C) string
-}
-
 func newGenerator[C any, V any](
-	templates map[string]string,
-	buildVars func(C) V,
-	selectTemplate func(C) string,
-) (*generator[C, V], error) {
-	root := template.New("root").
-		Funcs(templateFuncs()).
-		Option("missingkey=error")
-
-	var zeroVars V
-	for name, tmplText := range templates {
-		tmpl, err := root.New(name).Parse(tmplText)
-		if err != nil {
-			return nil, fmt.Errorf("parsing %s to template: %w", name, err)
-		}
-		// By rendering each template against a zero-valued instance of V, we can
-		// catch any typo'd or invalid variables before ResolveFilename hides
-		// them with its fallback behavior.
-		if err := tmpl.Execute(io.Discard, zeroVars); err != nil {
-			return nil, fmt.Errorf("validating %s template: %w", name, err)
-		}
-	}
-
-	return &generator[C, V]{templates: root, buildVars: buildVars, selectTemplate: selectTemplate}, nil
-}
-
-func newSingleTemplateGenerator[C any, V any](
 	name string,
 	tmplText string,
 	buildVars func(C) V,
-) (*generator[C, V], error) {
-	return newGenerator(
-		map[string]string{name: tmplText},
-		buildVars,
-		func(C) string { return name },
-	)
-}
-
-func (g *generator[C, V]) Generate(ctx C) (string, error) {
-	name := g.selectTemplate(ctx)
-	var buf bytes.Buffer
-	if err := g.templates.ExecuteTemplate(&buf, name, g.buildVars(ctx)); err != nil {
-		return "", fmt.Errorf("rendering %s template: %w", name, err)
+) (Generator[C], error) {
+	tmpl, err := template.New(name).
+		Funcs(templateFuncs()).
+		Option("missingkey=error").
+		Parse(tmplText)
+	if err != nil {
+		return nil, fmt.Errorf("parsing %s to template: %w", name, err)
 	}
-	return buf.String(), nil
+	// By rendering against a zero-valued instance of V, we can
+	// catch any typo'd or invalid variables before ResolveFilename hides
+	// them with its fallback behavior.
+	var zeroVars V
+	if err := tmpl.Execute(io.Discard, zeroVars); err != nil {
+		return nil, fmt.Errorf("validating %s template: %w", name, err)
+	}
+
+	return func(ctx C) (string, error) {
+		var buf bytes.Buffer
+		if err := tmpl.Execute(&buf, buildVars(ctx)); err != nil {
+			return "", fmt.Errorf("rendering %s template: %w", name, err)
+		}
+		return buf.String(), nil
+	}, nil
 }
 
 func templateFuncs() template.FuncMap {

@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 
-	"m-macdonald/mkv-mapper/internal/files"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
 	"m-macdonald/mkv-mapper/internal/model"
@@ -29,7 +28,9 @@ func (e *Engine) CompleteBackupPlan(
 		})
 	}
 
-	outputDir, err := resolveBackupOutputDirectory(e.naming.BackupDir, identity)
+	outputDir, err := resolveOutputDirectory(e.naming.BackupDir, naming.BackupDirContext{
+		Label: identity.Label,
+	})
 	if err != nil {
 		return model.BackupPlan{}, err
 	}
@@ -40,19 +41,6 @@ func (e *Engine) CompleteBackupPlan(
 		KeepBackup:   cfg.KeepBackup,
 		Titles:       titles,
 	}, nil
-}
-
-func resolveBackupOutputDirectory(directoryGen *naming.BackupOutputDirGenerator, discIdentity model.DiscIdentity) (string, error) {
-	outputDir, err := directoryGen.Generate(naming.BackupDirectoryContext{
-		Label: discIdentity.Label,
-	})
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
-	if err := files.EnsureDir(outputDir); err != nil {
-		return "", err
-	}
-	return outputDir, nil
 }
 
 func (e *Engine) RunBackupPlan(

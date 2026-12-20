@@ -4,12 +4,12 @@ import (
 	"m-macdonald/mkv-mapper/internal/discdb"
 )
 
-type DirectoryContext struct {
+type RipDirContext struct {
 	Media discdb.Media
 	Disc  discdb.Disc
 }
 
-type BackupDirectoryContext struct {
+type BackupDirContext struct {
 	Label string
 }
 
@@ -26,10 +26,8 @@ type templateDiscIdentity struct {
 	Label string
 }
 
-type OutputDirGenerator = generator[DirectoryContext, outputDirVars]
-
-func NewRipOutputDirGenerator(tmplText string) (*OutputDirGenerator, error) {
-	return newSingleTemplateGenerator("ripOutputDir", tmplText, func(ctx DirectoryContext) outputDirVars {
+func NewRipOutputDirGenerator(tmplText string) (Generator[RipDirContext], error) {
+	return newGenerator("ripOutputDir", tmplText, func(ctx RipDirContext) outputDirVars {
 		return outputDirVars{
 			Media: TemplateMedia{
 				Title: sanitizeSegment(ctx.Media.Title),
@@ -46,10 +44,8 @@ func NewRipOutputDirGenerator(tmplText string) (*OutputDirGenerator, error) {
 	})
 }
 
-type BackupOutputDirGenerator = generator[BackupDirectoryContext, backupOutputDirVars]
-
-func NewBackupOutputDirGenerator(tmplText string) (*BackupOutputDirGenerator, error) {
-	return newSingleTemplateGenerator("backupOutputDir", tmplText, func(ctx BackupDirectoryContext) backupOutputDirVars {
+func NewBackupOutputDirGenerator(tmplText string) (Generator[BackupDirContext], error) {
+	return newGenerator("backupOutputDir", tmplText, func(ctx BackupDirContext) backupOutputDirVars {
 		return backupOutputDirVars{
 			Disc: templateDiscIdentity{Label: sanitizeSegment(ctx.Label)},
 		}
