@@ -13,17 +13,14 @@ import (
 	"github.com/google/go-cmp/cmp/cmpopts"
 )
 
-type fakeFilenameGenerator struct {
-	name string
-	err  error
-}
-
-func (f fakeFilenameGenerator) Generate(titleCtx TitleContext) (string, error) {
-	return f.name, f.err
+// stubGenerator returns a fixed result so tests don't rely on real templates
+// and have full control over behavior.
+func stubGenerator(name string, err error) Generator[FilenameContext] {
+	return func(FilenameContext) (string, error) { return name, err }
 }
 
 func TestResolveFilename(t *testing.T) {
-	titleContext := TitleContext{
+	filenameContext := FilenameContext{
 		DiscDbMedia: discdb.Media{
 			Title: "Test Media",
 			Year:  2026,
@@ -51,33 +48,28 @@ func TestResolveFilename(t *testing.T) {
 
 	tests := []struct {
 		name           string
+		mutate         func(*FilenameContext)
 		used           map[string]struct{}
-		resolver       filenameGenerator
+		resolver       Generator[FilenameContext]
 		wantResolution FilenameResolution
 		wantErr        bool
 	}{
 		{
-			name: "successful, no events",
-			used: map[string]struct{}{},
-			resolver: fakeFilenameGenerator{
-				name: titleContext.DiscDbMedia.Title,
-				err:  nil,
-			},
+			name:     "successful, no events",
+			used:     map[string]struct{}{},
+			resolver: stubGenerator(filenameContext.DiscDbMedia.Title, nil),
 			wantResolution: FilenameResolution{
-				FinalName: fmt.Sprintf("%s.mkv", titleContext.DiscDbMedia.Title),
+				FinalName: fmt.Sprintf("%s.mkv", filenameContext.DiscDbMedia.Title),
 				Events:    nil,
 			},
 			wantErr: false,
 		},
 		{
-			name: "fallback to makemkv filename",
-			used: map[string]struct{}{},
-			resolver: fakeFilenameGenerator{
-				name: "",
-				err:  fmt.Errorf(""),
-			},
+			name:     "fallback to makemkv filename",
+			used:     map[string]struct{}{},
+			resolver: stubGenerator("", fmt.Errorf("")),
 			wantResolution: FilenameResolution{
-				FinalName: titleContext.MakeMkvTitle.OutputFilename,
+				FinalName: filenameContext.MakeMkvTitle.OutputFilename,
 				Events: []FilenameEvent{
 					{
 						Code: WarningNamingFallback,
@@ -86,11 +78,45 @@ func TestResolveFilename(t *testing.T) {
 			},
 			wantErr: false,
 		},
+		{
+			name: "warns on unrecognized item type",
+			mutate: func(ctx *FilenameContext) {
+				item := *ctx.DiscDbTitle.Item
+				item.Type = discdb.ItemType("NotAType")
+				ctx.DiscDbTitle.Item = &item
+			},
+			used:     map[string]struct{}{},
+			resolver: stubGenerator("outputFilename", nil),
+			wantResolution: FilenameResolution{
+				FinalName: filenameContext.MakeMkvTitle.OutputFilename,
+				Events: []FilenameEvent{
+					{
+						Code: WarningUnknownItemType,
+					},
+				},
+			},
+		},
+		{
+			name: "no item type warning when title is unmatched",
+			mutate: func(ctx *FilenameContext) {
+				ctx.DiscDbTitle.Item = nil
+			},
+			used:     map[string]struct{}{},
+			resolver: stubGenerator("outputFilename", nil),
+			wantResolution: FilenameResolution{
+				FinalName: filenameContext.MakeMkvTitle.OutputFilename,
+			},
+		},
 	}
 
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
-			resolution, err := ResolveFilename(test.resolver, titleContext, test.used)
+			ctx := filenameContext
+			if test.mutate != nil {
+				test.mutate(&ctx)
+			}
+
+			resolution, err := ResolveFilename(test.resolver, ctx, test.used)
 			if (err != nil) != test.wantErr {
 				t.Fatalf("err = %v, want %v", err, test.wantErr)
 			}

@@ -6,9 +6,11 @@ import (
 
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/event"
+	"m-macdonald/mkv-mapper/internal/files"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/makemkv/lines"
 	"m-macdonald/mkv-mapper/internal/model"
+	"m-macdonald/mkv-mapper/internal/naming"
 
 	"go.uber.org/zap"
 )
@@ -18,6 +20,7 @@ type Engine struct {
 	discdb   *discdb.CachedClient
 	selector model.Selector
 	logger   *zap.SugaredLogger
+	naming   naming.Generators
 }
 
 type EngineEventSink func(event.Event)
@@ -27,12 +30,14 @@ func New(
 	discdb *discdb.CachedClient,
 	logger *zap.SugaredLogger,
 	selector model.Selector,
+	naming naming.Generators,
 ) *Engine {
 	return &Engine{
 		makemkv:  makemkv,
 		discdb:   discdb,
 		logger:   logger,
 		selector: selector,
+		naming:   naming,
 	}
 }
 
@@ -78,4 +83,15 @@ func parsedLineToEvent(line lines.ParsedLine) (event.Event, bool) {
 	}
 
 	return nil, false
+}
+
+func resolveOutputDirectory[C any](directoryGen naming.Generator[C], ctx C) (string, error) {
+	outputDir, err := directoryGen(ctx)
+	if err != nil {
+		return "", fmt.Errorf("resolving output directory: %w", err)
+	}
+	if err := files.EnsureDir(outputDir); err != nil {
+		return "", err
+	}
+	return outputDir, nil
 }

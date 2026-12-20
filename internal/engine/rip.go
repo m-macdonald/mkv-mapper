@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"strconv"
 
-	"m-macdonald/mkv-mapper/internal/config"
 	"m-macdonald/mkv-mapper/internal/discdb"
 	"m-macdonald/mkv-mapper/internal/files"
 	"m-macdonald/mkv-mapper/internal/makemkv"
@@ -17,10 +16,7 @@ import (
 )
 
 type BuildRipPlanConfig struct {
-	DiscRoot  string
-	Templates config.TemplateConfig
-	Rip       config.RipConfig
-	Backup    config.BackupConfig
+	DiscRoot string
 }
 
 type planContent struct {
@@ -56,12 +52,15 @@ func (e *Engine) CompleteRipPlan(
 	}
 
 	mappings := mapper.MapTitles(disc, discInfo.Titles)
-	planContent, err := resolveFilenames(cfg.Templates, mappings, disc)
+	planContent, err := resolveFilenames(e.naming.Filename, mappings, disc)
 	if err != nil {
 		return model.RipPlan{}, err
 	}
 
-	outputDir, err := resolveRipOutputDirectory(cfg.Rip.OutputDirTemplate, disc)
+	outputDir, err := resolveOutputDirectory(e.naming.RipDir, naming.RipDirContext{
+		Media: disc.Media,
+		Disc:  disc.Disc,
+	})
 	if err != nil {
 		return model.RipPlan{}, err
 	}
@@ -86,34 +85,11 @@ func (e *Engine) CompleteRipPlan(
 	return plan, nil
 }
 
-func resolveRipOutputDirectory(template string, discRecord discdb.DiscRecord) (string, error) {
-	directoryGen, err := naming.NewRipOutputDirGenerator(template)
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
-	outputDir, err := directoryGen.Generate(naming.DirectoryContext{
-		Media: discRecord.Media,
-		Disc:  discRecord.Disc,
-	})
-	if err != nil {
-		return "", fmt.Errorf("resolving output directory: %w", err)
-	}
-	if err := files.EnsureDir(outputDir); err != nil {
-		return "", err
-	}
-	return outputDir, nil
-}
-
 func resolveFilenames(
-	templateConfig config.TemplateConfig,
+	filenameGen naming.Generator[naming.FilenameContext],
 	mappings []mapper.TitleMapping,
 	discRecord discdb.DiscRecord,
 ) (planContent, error) {
-	filenameGen, err := naming.NewFilenameGenerator(templateConfig)
-	if err != nil {
-		return planContent{}, err
-	}
-
 	var content planContent
 	// Track used filenames so that we can resolve conflicts
 	usedNames := make(map[string]struct{}, len(mappings))
@@ -125,13 +101,13 @@ func resolveFilenames(
 				Message: "Title has no DiscDB metadata",
 			})
 		}
-		titleContext := naming.TitleContext{
+		filenameContext := naming.FilenameContext{
 			DiscDbMedia:  discRecord.Media,
 			DiscDbTitle:  mapping.DiscDbTitle,
 			DiscDbDisc:   discRecord.Disc,
 			MakeMkvTitle: mapping.MakeMkvTitle,
 		}
-		filenameResolution, err := naming.ResolveFilename(filenameGen, titleContext, usedNames)
+		filenameResolution, err := naming.ResolveFilename(filenameGen, filenameContext, usedNames)
 		if err != nil {
 			return planContent{}, fmt.Errorf(
 				"failed to resolve filename for makemkv title %d (%s): %w",

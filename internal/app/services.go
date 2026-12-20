@@ -10,6 +10,7 @@ import (
 	"m-macdonald/mkv-mapper/internal/engine"
 	"m-macdonald/mkv-mapper/internal/makemkv"
 	"m-macdonald/mkv-mapper/internal/model"
+	"m-macdonald/mkv-mapper/internal/naming"
 
 	"go.uber.org/zap"
 	"go.uber.org/zap/zapcore"
@@ -20,9 +21,23 @@ type Services struct {
 	discdbClient  *discdb.CachedClient
 	Logger        *zap.SugaredLogger
 	makemkvClient *makemkv.Client
+	naming        naming.Generators
 }
 
 func BuildServices(cfg config.Config) (*Services, error) {
+	// Built first so a bad template fails early.
+	generators, err := naming.NewGenerators(naming.Templates{
+		Movie:     cfg.Templates.Movie,
+		Episode:   cfg.Templates.Episode,
+		Extra:     cfg.Templates.Extra,
+		Unknown:   cfg.Templates.Unknown,
+		RipDir:    cfg.Disc.Rip.OutputDirTemplate,
+		BackupDir: cfg.Disc.Backup.OutputDirTemplate,
+	})
+	if err != nil {
+		return nil, err
+	}
+
 	logger, err := initLogger(cfg)
 	if err != nil {
 		return nil, err
@@ -50,15 +65,17 @@ func BuildServices(cfg config.Config) (*Services, error) {
 		discdbClient:  discdbClient,
 		Logger:        logger,
 		makemkvClient: makemkvClient,
+		naming:        generators,
 	}, nil
 }
 
 func (s *Services) NewEngine(selector model.Selector) *engine.Engine {
 	return engine.New(
-		s.makemkvClient, 
-		s.discdbClient, 
-		s.Logger.Named("engine"), 
-		selector)
+		s.makemkvClient,
+		s.discdbClient,
+		s.Logger.Named("engine"),
+		selector,
+		s.naming)
 }
 
 func (s *Services) Close() error {

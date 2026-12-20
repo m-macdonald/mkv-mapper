@@ -185,9 +185,7 @@ func buildRipPlan(
 	discRoot string,
 ) (model.RipPlan, error) {
 	return eng.BuildRipPlan(ctx, engine.BuildRipPlanConfig{
-		DiscRoot:  discRoot,
-		Templates: cfg.Templates,
-		Rip:       cfg.Disc.Rip,
+		DiscRoot: discRoot,
 	})
 }
 
@@ -199,9 +197,7 @@ func selectRipPlan(
 	discInfo makemkv.DiscInfo,
 ) (model.RipPlan, error) {
 	planCfg := engine.BuildRipPlanConfig{
-		DiscRoot:  cfg.Disc.Root,
-		Templates: cfg.Templates,
-		Rip:       cfg.Disc.Rip,
+		DiscRoot: cfg.Disc.Root,
 	}
 	plan, err := eng.CompleteRipPlan(ctx, identity, discInfo, planCfg)
 	if err != nil {
@@ -218,8 +214,7 @@ func buildBackupPlan(
 	discInfo makemkv.DiscInfo,
 ) (model.BackupPlan, error) {
 	backupCfg := engine.BuildBackupPlanConfig{
-		OutputDirTemplate: cfg.Disc.Backup.OutputDirTemplate,
-		KeepBackup:        cfg.Disc.Rip.KeepBackup,
+		KeepBackup: cfg.Disc.Rip.KeepBackup,
 	}
 	return eng.CompleteBackupPlan(identity, discInfo, backupCfg)
 }

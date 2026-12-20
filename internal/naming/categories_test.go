@@ -38,6 +38,11 @@ func TestTemplateFromItemType(t *testing.T) {
 			want:     templateTypeExtra,
 		},
 		{
+			name:     "ItemTypeOther -> templateTypeExtra",
+			itemType: discdb.ItemTypeOther,
+			want:     templateTypeExtra,
+		},
+		{
 			name:     "default -> templateTypeUnknown",
 			itemType: discdb.ItemType("unknown"),
 			want:     templateTypeUnknown,
